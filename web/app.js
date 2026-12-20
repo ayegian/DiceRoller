@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { createArcaneOrrery } from "./idleIntricate.js"
+import { createManaCrystal }  from "./idleSimple.js"
+import { createFluxCore }     from "./idleCustom.js"
+
 
 var slowDown = false;
 var lerpTimeSlow = 1;
@@ -12,6 +16,8 @@ const runeCodes = [
 var runeTextures = [];
 var diceNumTextures = [];
 var dice = []
+let lastTime = 0;
+
 
 runeCodes.forEach(element => {
   runeTextures.push(makeRuneTexture(element,false));
@@ -261,30 +267,120 @@ function on_each_frame(dt, roll_speed_factor, now) {
   geo.attributes.color.needsUpdate = true;
 }
 
+function createD20(){
+  const pointsMaterial = new THREE.PointsMaterial({
+   color: 0x00ffff,
+    size: 0.12,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const positions = new Float32Array(count * 3)   //       # raw flat list: [x0,y0,z0, x1,y1,z1, ...]
+  const colors = new Float32Array(count*3)
 
-const pointsMaterial = new THREE.PointsMaterial({
-  color: 0x00ffff,
-  size: 0.12,
-  transparent: true,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3))
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+  const sparks = new THREE.Points(geo, pointsMaterial)
+
+  MakeParticles();
+
+  const geometry = new THREE.IcosahedronGeometry(die_radius, 0);
+
+  const die = CreateDie(geometry, 0x00ffff);
+  die.add(sparks);
+  return die;
+}
 
 
-const positions = new Float32Array(count * 3)   //       # raw flat list: [x0,y0,z0, x1,y1,z1, ...]
-const colors = new Float32Array(count*3)
+function animate(now) {
+  requestAnimationFrame(animate);
 
-const geo = new THREE.BufferGeometry()
-geo.setAttribute("position", new THREE.BufferAttribute(positions, 3))
-geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const dt = (now - lastTime) / 1000;
+  lastTime = now;
 
-const sparks = new THREE.Points(geo, pointsMaterial)
+  lerpTimeCur += dt / lerpTimeSlow;
+  lerpTimeCur = Math.min(1, lerpTimeCur);
 
-MakeParticles();
+  lerpVal = clampedLerp(slowDown ? 1 : 0, slowDown ? 0 : 1, lerpTimeCur);
 
+  // if (slowDown) {
+  //   // Cubic ease-out: starts moving immediately, then gently settles to a stop
+  //   const eased = 1 - Math.pow(1 - lerpTimeCur, 3);
+  //   console.log("SLOWING DOWN EASE: "+eased);
+  //   dice.forEach((die) => {
+  //     die.quaternion.slerpQuaternions(
+  //       die.userData.startQuat,
+  //       die.userData.targetQuat,
+  //       eased
+  //     );
+  //     if(die.userData.hiddenRune){
+  //       console.log("NEW OPACITY RUNE SLOW: "+clampedLerp(0,1,eased));
+  //       die.userData.hiddenRune.material.opacity=clampedLerp(1,0,eased);
+  //     }
+  //     if(die.userData.dieNumDecal){
+  //       die.userData.dieNumDecal.material.opacity=clampedLerp(0,1,eased);
+  //     }
+  //   });
+  // } else {
+  //   const eased = 1 - Math.pow(1 - lerpTimeCur, 3);
 
+  //   dice.forEach((die) => {
+  //     die.rotation.x += 0.6 * dt * eased;
+  //     die.rotation.y += 1.0 * dt * eased;
+  //     if(die.userData.hiddenRune){
+  //       console.log("NEW OPACITY RUNE NO SLOW: "+clampedLerp(0,1,eased));
+  //       die.userData.hiddenRune.material.opacity=clampedLerp(0,1,eased);
+  //     }
+  //     if(die.userData.dieNumDecal){
+  //       die.userData.dieNumDecal.material.opacity=clampedLerp(1,0,eased);
+  //       console.log("DIE NUM DECAL OPACITY: "+die.userData.dieNumDecal.material.opacity);
+  //       if(die.userData.dieNumDecal.material.opacity==0){
+  //         die.remove(die.userData.dieNumDecal);
+  //         die.userData.dieNumDecal.geometry.dispose();
+  //         die.userData.dieNumDecal.material.dispose();
+  //         die.userData.dieNumDecal = null;
+  //       }
+  //     }
+      
+  //   });    
+  // }
+  // on_each_frame(dt, 1, now);
+  //console.log('Children on die:', die.children.length);
+  orrery.update(dt, now / 1000, camera)
+  crystal.update(dt, now / 1000, camera)
+  flux.update(dt, now / 1000, camera)
+  renderer.render(scene, camera);
+}
 
-// 1. Scene
+// const scene = new THREE.Scene();
+// scene.background = new THREE.Color(0x000000);
+
+// // 2. Camera
+// const camera = new THREE.PerspectiveCamera(
+//   50,
+//   window.innerWidth / window.innerHeight,
+//   0.1,
+//   100
+// );
+// camera.position.z = 5;
+
+// // 3. Renderer
+// const renderer = new THREE.WebGLRenderer({ antialias: true });
+// renderer.setSize(window.innerWidth, window.innerHeight);
+// renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// document.body.appendChild(renderer.domElement);
+
+// const orrery  = createArcaneOrrery(runeTextures, 0x00ffff)
+const crystal = createManaCrystal(0x00ffff)
+const flux    = createFluxCore(0x00ffff)
+
+//scene.add(orrery.group)
+//scene.add(crystal.group)
+//scene.add(flux.group)
+
+//requestAnimationFrame(animate);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 
@@ -303,106 +399,113 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.body.appendChild(renderer.domElement);
 
+// 4. Groups
+const masterParent = new THREE.Group();
+const dieParent = new THREE.Group();
+const idleParent = new THREE.Group();
 
-const geometry = new THREE.IcosahedronGeometry(die_radius, 0);
+masterParent.add(idleParent);
+masterParent.add(dieParent);
 
-const die = CreateDie(geometry, 0x00ffff);
-scene.add(die);
-dice.push(die);
-scene.add(sparks)
+const orrery = createArcaneOrrery(runeTextures, 0x00ffff);
+idleParent.add(orrery.group);
 
+scene.add(masterParent);
 
+// Frees GPU memory for everything inside a group while keeping the group itself
+function clearGroupChildren(parentGroup) {
+  while (parentGroup.children.length > 0) {
+    const child = parentGroup.children[0];
 
-// 5. Handle browser window resize
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+    child.traverse((obj) => {
+      if (obj.geometry && !obj.geometry.userData?.shared) {
+        obj.geometry.dispose();
+      }
 
-document.addEventListener('keydown', (event) => {
-  console.log('Key pressed:', event.key);
+      if (obj.material) {
+        const materials = Array.isArray(obj.material)
+          ? obj.material
+          : [obj.material];
 
-  if (event.key === 'Enter') {
-    slowDown = !slowDown;
-    lerpTimeCur = 0;
-    if (slowDown) {
-      console.log("SLOWING DOWN");
-      dice.forEach((die) => prepareSlowdown(die, camera));
+        for (const mat of materials) {
+          for (const value of Object.values(mat)) {
+            if (value && value.isTexture && !value.userData?.shared) {
+              value.dispose();
+            }
+          }
+          if (!mat.userData?.shared) {
+            mat.dispose();
+          }
+        }
+      }
+    });
+
+    parentGroup.remove(child);
+  }
+}
+
+function showIdleScreen() {
+  idleParent.visible = true;
+  clearGroupChildren(dieParent);
+}
+
+function showRollingDie(){
+  orrery.group.visible=false;
+  const die = createD20();
+  dieParent.add(die);
+}
+
+function showNumberedDie(){
+  slowDown = !slowDown;
+  lerpTimeCur = 0;
+  dieParent.forEach((die) => prepareSlowdown(die, camera));
+}
+
+function connectRigSocket() {
+  const ws = new WebSocket("ws://localhost:8765");
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+
+    if (data.state === "idle") {
+      showIdleScreen();            // <-- your Three.js idle animation
+    } else if (data.state === "rolling") {
+      showRollingDie();            // <-- your in-progress rune die
+    } else if (data.state === "result") {
+      showNumberedDie(data.value); // <-- your settled die with number (1–20)
     }
-    else{
+  };
+
+  // Auto-reconnect if Python restarts after Chromium is already open
+  ws.onclose = () => setTimeout(connectRigSocket, 1000);
+}
+
+connectRigSocket();
+
+window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    console.log('Key pressed:', event.key);
+
+    if (event.key === 'Enter') {
+      slowDown = !slowDown;
+      lerpTimeCur = 0;
+      if (slowDown) {
+        console.log("SLOWING DOWN");
+        dice.forEach((die) => prepareSlowdown(die, camera));
+      }
+      else{
       // if(die.userData.dieNumDecal){
       //   die.userData.dieNumDecal.geometry.dispose();
       //   die.userData.dieNumDecal.material.dispose();
       //   die.userData.dieNumDecal = null;
       // }
       //die.userData.hiddenRune.material.opacity=1;
+      }
     }
-  }
-});
-
-
-// 6. Animation loop
-let lastTime = 0;
-
-function animate(now) {
+  });
   requestAnimationFrame(animate);
-
-  const dt = (now - lastTime) / 1000;
-  lastTime = now;
-
-  lerpTimeCur += dt / lerpTimeSlow;
-  lerpTimeCur = Math.min(1, lerpTimeCur);
-
-  lerpVal = clampedLerp(slowDown ? 1 : 0, slowDown ? 0 : 1, lerpTimeCur);
-
-  if (slowDown) {
-    // Cubic ease-out: starts moving immediately, then gently settles to a stop
-    const eased = 1 - Math.pow(1 - lerpTimeCur, 3);
-    console.log("SLOWING DOWN EASE: "+eased);
-    dice.forEach((die) => {
-      die.quaternion.slerpQuaternions(
-        die.userData.startQuat,
-        die.userData.targetQuat,
-        eased
-      );
-      if(die.userData.hiddenRune){
-        console.log("NEW OPACITY RUNE SLOW: "+clampedLerp(0,1,eased));
-        die.userData.hiddenRune.material.opacity=clampedLerp(1,0,eased);
-      }
-      if(die.userData.dieNumDecal){
-        die.userData.dieNumDecal.material.opacity=clampedLerp(0,1,eased);
-      }
-    });
-  } else {
-    const eased = 1 - Math.pow(1 - lerpTimeCur, 3);
-
-    dice.forEach((die) => {
-      die.rotation.x += 0.6 * dt * eased;
-      die.rotation.y += 1.0 * dt * eased;
-      if(die.userData.hiddenRune){
-        console.log("NEW OPACITY RUNE NO SLOW: "+clampedLerp(0,1,eased));
-        die.userData.hiddenRune.material.opacity=clampedLerp(0,1,eased);
-      }
-      if(die.userData.dieNumDecal){
-        die.userData.dieNumDecal.material.opacity=clampedLerp(1,0,eased);
-        console.log("DIE NUM DECAL OPACITY: "+die.userData.dieNumDecal.material.opacity);
-        if(die.userData.dieNumDecal.material.opacity==0){
-          die.remove(die.userData.dieNumDecal);
-          die.userData.dieNumDecal.geometry.dispose();
-          die.userData.dieNumDecal.material.dispose();
-          die.userData.dieNumDecal = null;
-        }
-      }
-      
-    });
-    
-    
-  }
-  on_each_frame(dt, 1, now);
-  console.log('Children on die:', die.children.length);
-
-  renderer.render(scene, camera);
-}
-
-requestAnimationFrame(animate);
